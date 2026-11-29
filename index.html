@@ -1,0 +1,1081 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="Stack Studio: build stacked column charts with full control over data, scale, axes, key and size.">
+<title>Stack Studio</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23141927'/%3E%3Crect x='6' y='15' width='5' height='11' fill='%23f2a600'/%3E%3Crect x='6' y='9' width='5' height='5' fill='%23257de0'/%3E%3Crect x='13.5' y='11' width='5' height='15' fill='%23f2a600'/%3E%3Crect x='13.5' y='6' width='5' height='4' fill='%23257de0'/%3E%3Crect x='21' y='18' width='5' height='8' fill='%23f2a600'/%3E%3Crect x='21' y='12' width='5' height='5' fill='%23257de0'/%3E%3C/svg%3E">
+<style>:root{color-scheme:light}[hidden]{display:none!important}</style>
+</head>
+<body>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap">
+<style>
+/* Layout: slim top bar; main column = chart stage above the data table; right rail of collapsible settings.
+   Palette: cool blue-grey neutrals, ink buttons, one indigo accent for controls. The chart supplies all the colour.
+   Type: Figtree for the interface; chart text uses system stacks so exports match what you see. */
+:root{
+  --bg:#f3f4f8; --panel:#ffffff; --panel-2:#eceef4; --line:#dcdfe8; --line-2:#c6cbd9;
+  --ink:#141927; --ink-2:#566074; --ink-3:#7c8599;
+  --accent:#3a57e8; --accent-soft:#e4e9fd; --on-accent:#ffffff;
+  --danger:#c0332e; --ok:#0d7a3b; --warn:#9a5b00;
+  --stage:#e5e8f0; --stage-dot:#cdd2df;
+  --shadow:0 1px 2px rgba(20,25,39,.08),0 8px 28px rgba(20,25,39,.08);
+  --font-ui:'Figtree',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0d1017; --panel:#161a24; --panel-2:#1d2230; --line:#262d3d; --line-2:#363f55;
+    --ink:#eceff6; --ink-2:#a2abbf; --ink-3:#737d93;
+    --accent:#8da0ff; --accent-soft:#232b4d; --on-accent:#0d1017;
+    --danger:#ff7b76; --ok:#53c556; --warn:#f0b04a;
+    --stage:#0a0c12; --stage-dot:#1b2030;
+    --shadow:0 1px 2px rgba(0,0,0,.5),0 8px 28px rgba(0,0,0,.45);
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0d1017; --panel:#161a24; --panel-2:#1d2230; --line:#262d3d; --line-2:#363f55;
+  --ink:#eceff6; --ink-2:#a2abbf; --ink-3:#737d93;
+  --accent:#8da0ff; --accent-soft:#232b4d; --on-accent:#0d1017;
+  --danger:#ff7b76; --ok:#53c556; --warn:#f0b04a;
+  --stage:#0a0c12; --stage-dot:#1b2030;
+  --shadow:0 1px 2px rgba(0,0,0,.5),0 8px 28px rgba(0,0,0,.45);
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:14px/1.45 var(--font-ui);
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));
+  padding-block:0 40px;-webkit-text-size-adjust:100%}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:6px}
+
+/* top bar */
+.bar{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;padding:14px 0;max-width:1480px;margin:0 auto}
+.brand{display:flex;align-items:center;gap:10px;margin-right:auto;min-width:0}
+.logo{width:30px;height:30px;flex:none;display:block}
+.brand h1{font-size:18px;line-height:1.1;margin:0;font-weight:700;letter-spacing:-.01em}
+.brand p{margin:2px 0 0;color:var(--ink-2);font-size:12.5px}
+.tools{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.grp{display:flex;align-items:center;gap:6px;padding:4px;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
+.grp .lbl{font-size:11.5px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--ink-3);padding:0 6px 0 8px}
+.btn{border:1px solid var(--line-2);background:var(--panel);border-radius:8px;padding:6px 11px;font-weight:600;font-size:13px;line-height:1.2;white-space:nowrap}
+.btn:hover{background:var(--panel-2)}
+.btn.primary{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.btn.primary:hover{opacity:.88}
+.btn.quiet{border-color:transparent;background:transparent}
+.btn.quiet:hover{background:var(--panel-2)}
+.btn.danger{color:var(--danger);border-color:var(--danger)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.grp .btn{padding:5px 10px}
+select.btn{padding-right:6px;width:auto}
+.copy-only{display:flex;gap:6px;align-items:center}
+.dl-only{display:none;gap:6px;align-items:center}
+[data-dl="1"] .dl-only{display:flex}
+[data-dl="1"] .copy-only{display:none}
+
+/* grid */
+.shell{max-width:1480px;margin:0 auto;display:grid;grid-template-columns:minmax(0,1fr) 352px;gap:20px;align-items:start}
+.main{min-width:0;display:flex;flex-direction:column;gap:18px}
+.rail{min-width:0;display:flex;flex-direction:column;gap:10px;position:sticky;top:12px;max-height:calc(100vh - 24px);overflow:auto;padding-right:4px;scrollbar-width:thin}
+@media (max-width:980px){
+  .shell{grid-template-columns:minmax(0,1fr)}
+  .rail{position:static;max-height:none;overflow:visible;padding-right:0}
+}
+
+/* panels */
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px}
+.panel-h{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;justify-content:space-between;padding:12px 14px;border-bottom:1px solid var(--line)}
+.panel-h h2{margin:0;font-size:14px;font-weight:700}
+.panel-h .sub{color:var(--ink-3);font-size:12.5px;font-variant-numeric:tabular-nums}
+.panel-b{padding:14px}
+
+/* stage */
+.stage{background-color:var(--stage);background-image:radial-gradient(var(--stage-dot) 1px,transparent 1px);background-size:18px 18px;
+  border-radius:0 0 14px 14px;padding:22px;overflow:auto;text-align:center;min-height:300px;position:relative}
+.sheet{display:inline-block;position:relative;text-align:left;line-height:0;box-shadow:var(--shadow);border-radius:4px;max-width:100%}
+.stage.fit .sheet svg{max-width:100%;height:auto}
+.sheet svg{display:block}
+.stage.actual .sheet{max-width:none}
+.sheet.hov .seg{opacity:.42}
+.sheet.hov .seg.on{opacity:1}
+.seg{transition:opacity .12s}
+.tip{position:absolute;z-index:5;pointer-events:none;background:var(--ink);color:var(--bg);border-radius:8px;padding:7px 10px;font-size:12.5px;line-height:1.35;white-space:nowrap;box-shadow:var(--shadow);opacity:0;transform:translateY(4px);transition:opacity .1s,transform .1s}
+.tip.show{opacity:1;transform:none}
+.tip b{font-weight:700}
+.tip i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:6px;vertical-align:-1px}
+.tip small{display:block;opacity:.75;font-size:11.5px}
+
+/* controls */
+.seg-ctl{display:inline-flex;border:1px solid var(--line-2);border-radius:9px;padding:2px;background:var(--panel-2);gap:2px;max-width:100%;flex-wrap:wrap}
+.seg-ctl button{border:0;background:transparent;border-radius:7px;padding:5px 10px;font-size:13px;font-weight:600;color:var(--ink-2)}
+.seg-ctl button[aria-pressed="true"]{background:var(--panel);color:var(--ink);box-shadow:0 1px 2px rgba(20,25,39,.18)}
+.seg-ctl.full{display:flex}
+.seg-ctl.full button{flex:1}
+input[type=text],input[type=number],select{width:100%;border:1px solid var(--line-2);background:var(--panel);border-radius:8px;padding:7px 9px;min-width:0}
+input[type=text]:focus,input[type=number]:focus,select:focus{outline:2px solid var(--accent);outline-offset:0;border-color:transparent}
+input[type=number]{font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;accent-color:var(--accent);margin:0;min-width:0}
+input[type=checkbox]{accent-color:var(--accent);width:16px;height:16px;margin:0;flex:none}
+input[type=color]{width:32px;height:28px;padding:0;border:1px solid var(--line-2);border-radius:7px;background:var(--panel);cursor:pointer;flex:none}
+input[type=color]::-webkit-color-swatch-wrapper{padding:2px}
+input[type=color]::-webkit-color-swatch{border:0;border-radius:4px}
+.f{display:flex;flex-direction:column;gap:5px;min-width:0}
+.f>span,.f>.cap{font-size:12px;font-weight:600;color:var(--ink-2)}
+.pair{display:grid;grid-template-columns:minmax(0,1fr) 78px;gap:10px;align-items:center}
+.chk{display:flex;align-items:center;gap:9px;font-size:13.5px;cursor:pointer;min-height:26px}
+.fields{display:flex;flex-direction:column;gap:13px}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.hr{height:1px;background:var(--line);margin:2px 0}
+.hint{font-size:12.5px;color:var(--ink-3);margin:0}
+.hint.warn{color:var(--warn)}
+.scale-row{display:grid;grid-template-columns:42px minmax(0,1fr) auto;gap:10px;align-items:center}
+.scale-row>span{font-size:12.5px;font-weight:600;color:var(--ink-2)}
+.scale-row .chk{font-size:12.5px;color:var(--ink-2)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{display:flex;align-items:center;gap:7px;border:1px solid var(--line-2);background:var(--panel);border-radius:9px;padding:5px 9px;font-size:12.5px;font-weight:600}
+.chip:hover{background:var(--panel-2)}
+.chip[aria-pressed="true"]{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.dots{display:inline-flex}
+.dots i{width:10px;height:14px;display:block}
+.dots i:first-child{border-radius:3px 0 0 3px}.dots i:last-child{border-radius:0 3px 3px 0}
+.out{font-variant-numeric:tabular-nums;font-size:12px;color:var(--ink-3);font-weight:500}
+
+details.card{background:var(--panel);border:1px solid var(--line);border-radius:14px}
+details.card>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:10px;padding:12px 14px;border-radius:14px}
+details.card>summary::-webkit-details-marker{display:none}
+details.card>summary:hover{background:var(--panel-2)}
+details.card[open]>summary{border-bottom:1px solid var(--line);border-radius:14px 14px 0 0}
+.sum-t{display:flex;flex-direction:column;min-width:0;flex:1}
+.sum-t b{font-size:14px;font-weight:700}
+.sum-t small{color:var(--ink-3);font-size:12px}
+.chev{width:16px;height:16px;flex:none;color:var(--ink-3);transition:transform .15s}
+details[open]>summary .chev{transform:rotate(180deg)}
+.card-b{padding:14px}
+.rail-title{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--ink-3);margin:6px 4px 0}
+
+/* data table */
+.tbl-wrap{overflow:auto;padding:14px;max-width:100%}
+table.data{border-collapse:separate;border-spacing:0;min-width:100%}
+table.data th,table.data td{padding:0;border-bottom:1px solid var(--line);border-right:1px solid var(--line);background:var(--panel);vertical-align:middle}
+table.data thead th{border-top:1px solid var(--line);background:var(--panel-2)}
+table.data tr>*:first-child{border-left:1px solid var(--line)}
+table.data thead th:first-child{border-top-left-radius:10px}
+table.data tfoot td,table.data tfoot th{background:var(--panel-2)}
+table.data .corner{font-size:11.5px;font-weight:600;color:var(--ink-3);padding:8px 10px;text-align:left;min-width:236px;position:sticky;left:0;z-index:2}
+table.data .rowh{position:sticky;left:0;z-index:1;min-width:236px}
+.rh{display:flex;align-items:center;gap:6px;padding:4px 6px}
+.rh .sin{flex:1;min-width:84px}
+.hc{display:flex;align-items:center;gap:2px;padding:2px 4px}
+.cin,.sin,.vin{border:1px solid transparent;background:transparent;border-radius:6px;padding:6px 7px;width:100%;min-width:0}
+.cin{font-weight:600;min-width:100px}
+.vin{text-align:right;font-variant-numeric:tabular-nums;min-width:74px}
+.cin:hover,.sin:hover,.vin:hover{border-color:var(--line-2)}
+.cin:focus,.sin:focus,.vin:focus{outline:2px solid var(--accent);outline-offset:-1px;background:var(--panel)}
+.vin.bad{color:var(--danger)}
+.mini{display:flex;flex:none}
+.mini button{border:0;background:transparent;color:var(--ink-3);width:20px;height:24px;border-radius:5px;font-size:14px;line-height:1;padding:0}
+.mini button:hover{background:var(--line);color:var(--ink)}
+.mini button:disabled{opacity:.25;cursor:default;background:transparent}
+.eye[aria-pressed="false"]{opacity:.45;text-decoration:line-through}
+.tot{padding:8px 10px;text-align:right;font-weight:700;font-variant-numeric:tabular-nums}
+.addcol{width:44px;text-align:center;background:var(--panel)!important}
+.row-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translate(-50%,20px);background:var(--ink);color:var(--bg);padding:9px 14px;border-radius:10px;font-weight:600;font-size:13px;opacity:0;pointer-events:none;transition:.2s;z-index:50;max-width:calc(100vw - 32px)}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+
+<div id="app" data-dl="0">
+  <header class="bar">
+    <div class="brand">
+      <svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="var(--ink)"/><rect x="6" y="15" width="5" height="11" rx="1" fill="#f2a600"/><rect x="6" y="9" width="5" height="5" rx="1" fill="#257de0"/><rect x="13.5" y="11" width="5" height="15" rx="1" fill="#f2a600"/><rect x="13.5" y="6" width="5" height="4" rx="1" fill="#257de0"/><rect x="21" y="18" width="5" height="8" rx="1" fill="#f2a600"/><rect x="21" y="12" width="5" height="5" rx="1" fill="#257de0"/></svg>
+      <div><h1>Stack Studio</h1><p>Build a stacked column chart your way</p></div>
+    </div>
+    <div class="tools">
+      <label class="btn" for="openFile" style="cursor:pointer">Open file</label>
+      <input id="openFile" class="sr" type="file" accept=".json,.csv,text/csv,application/json">
+      <button class="btn" id="resetBtn" type="button">Reset</button>
+      <div class="grp" role="group" aria-label="Save chart">
+        <span class="lbl">Save</span>
+        <div class="dl-only">
+          <button class="btn primary" id="savePng" type="button">PNG</button>
+          <select class="btn" id="pngScale" aria-label="PNG resolution"><option value="1">1x</option><option value="2" selected>2x</option><option value="3">3x</option></select>
+          <button class="btn" id="saveSvg" type="button">SVG</button>
+          <button class="btn" id="saveCsv" type="button">CSV</button>
+          <button class="btn" id="saveJson" type="button">Project</button>
+        </div>
+        <div class="copy-only">
+          <button class="btn primary" id="copySvg" type="button">Copy SVG code</button>
+          <button class="btn" id="copyCsv" type="button">Copy CSV</button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <div class="shell">
+    <main class="main">
+      <section class="panel" aria-label="Chart">
+        <div class="panel-h">
+          <h2>Chart</h2>
+          <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">
+            <span class="sub" id="sizeRead"></span>
+            <div class="seg-ctl" data-k="view" role="group" aria-label="Preview size">
+              <button type="button" data-v="fit">Fit to window</button><button type="button" data-v="actual">Actual size</button>
+            </div>
+          </div>
+        </div>
+        <div class="stage fit" id="stage"><div class="sheet" id="sheet"></div><div class="tip" id="tip" role="status"></div></div>
+      </section>
+
+      <section class="panel" aria-label="Data">
+        <div class="panel-h">
+          <h2>Data</h2>
+          <div class="row-actions">
+            <button class="btn" id="addCat" type="button">+ Column</button>
+            <button class="btn" id="addSer" type="button">+ Row</button>
+            <button class="btn" id="swapBtn" type="button" title="Swap rows and columns">Swap rows / columns</button>
+            <button class="btn quiet" id="zeroBtn" type="button">Clear values</button>
+            <select class="btn" id="sampleSel" aria-label="Load an example"><option value="">Load example…</option><option value="ice">Ice cream flavours</option><option value="subjects">Favourite subject by class</option><option value="goals">Goals per month</option></select>
+          </div>
+        </div>
+        <div class="tbl-wrap"><table class="data" id="tbl"></table></div>
+        <p class="hint" style="padding:0 14px 14px">Each row becomes a colour in the stack, each column becomes a bar. You can paste cells straight from a spreadsheet into the table.</p>
+      </section>
+    </main>
+
+    <aside class="rail" aria-label="Customise">
+      <div class="panel panel-b fields">
+        <div class="f"><span>Title</span><input type="text" data-k="title" id="fTitle"></div>
+        <div class="f"><span>Subtitle</span><input type="text" data-k="subtitle"></div>
+        <div class="f"><span class="cap">Chart type</span>
+          <div class="seg-ctl full" data-k="mode" role="group" aria-label="Chart type">
+            <button type="button" data-v="stacked">Stacked</button><button type="button" data-v="percent">100%</button><button type="button" data-v="grouped">Side by side</button>
+          </div></div>
+      </div>
+
+      <details class="card" open>
+        <summary><span class="sum-t"><b>Size</b><small>Width, height, padding</small></span><svg class="chev" viewBox="0 0 16 16"><path d="M3 6l5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></summary>
+        <div class="card-b fields">
+          <div class="chips" id="presets"></div>
+          <div class="f"><span>Width (px)</span><div class="pair"><input type="range" data-k="W" min="300" max="1600" step="10" aria-label="Width"><input type="number" data-k="W" min="200" max="3000" step="10" aria-label="Width in pixels"></div></div>
+          <div class="f"><span>Height (px)</span><div class="pair"><input type="range" data-k="H" min="240" max="1200" step="10" aria-label="Height"><input type="number" data-k="H" min="200" max="3000" step="10" aria-label="Height in pixels"></div></div>
+          <div class="f"><span>Outer padding</span><div class="pair"><input type="range" data-k="pad" min="8" max="80" step="1" aria-label="Padding"><input type="number" data-k="pad" min="8" max="80" aria-label="Padding in pixels"></div></div>
+        </div>
+      </details>
+
+      <details class="card" open>
+        <summary><span class="sum-t"><b>Y axis and scale</b><small>Min, max, step, labels, grid lines</small></span><svg class="chev" viewBox="0 0 16 16"><path d="M3 6l5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></summary>
+        <div class="card-b fields">
+          <div class="f"><span>Axis title</span><input type="text" data-k="yTitle"></div>
+          <div class="f"><span class="cap">Scale</span>
+            <div class="fields" style="gap:8px">
+              <div class="scale-row"><span>Min</span><input type="number" step="any" id="yMin" aria-label="Scale minimum"><label class="chk"><input type="checkbox" data-auto="yMin"> Auto</label></div>
+              <div class="scale-row"><span>Max</span><input type="number" step="any" id="yMax" aria-label="Scale maximum"><label class="chk"><input type="checkbox" data-auto="yMax"> Auto</label></div>
+              <div class="scale-row"><span>Step</span><input type="number" step="any" id="yStep" aria-label="Scale step"><label class="chk"><input type="checkbox" data-auto="yStep"> Auto</label></div>
+            </div>
+            <p class="hint" id="scaleNote"></p>
+          </div>
+          <div class="two">
+            <div class="f"><span>Small lines between</span><select data-k="yMinor"><option value="0">None</option><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="9">9</option></select></div>
+            <div class="f"><span>Label every</span><select data-k="yEvery"><option value="1">1st tick</option><option value="2">2nd tick</option><option value="3">3rd tick</option><option value="4">4th tick</option><option value="5">5th tick</option></select></div>
+          </div>
+          <div class="two">
+            <div class="f"><span>Prefix</span><input type="text" data-k="yPrefix" placeholder="e.g. ₹"></div>
+            <div class="f"><span>Suffix</span><input type="text" data-k="ySuffix" placeholder="e.g. kg"></div>
+          </div>
+          <div class="two">
+            <div class="f"><span>Decimals</span><select data-k="yDec"><option value="auto">Automatic</option><option value="0">0</option><option value="1">1</option><option value="2">2</option><option value="3">3</option></select></div>
+            <div class="f"><span>Grid line style</span><select data-k="gridStyle"><option value="solid">Solid</option><option value="dash">Dashed</option><option value="dot">Dotted</option></select></div>
+          </div>
+          <div class="hr"></div>
+          <label class="chk"><input type="checkbox" data-k="yLabels"> Show number labels</label>
+          <label class="chk"><input type="checkbox" data-k="yThousands"> Thousands separator</label>
+          <label class="chk"><input type="checkbox" data-k="yTicks"> Tick marks</label>
+          <label class="chk"><input type="checkbox" data-k="yAxisLine"> Axis line</label>
+          <label class="chk"><input type="checkbox" data-k="gridH"> Horizontal grid lines</label>
+        </div>
+      </details>
+
+      <details class="card">
+        <summary><span class="sum-t"><b>X axis</b><small>Title, label angle, order, grid</small></span><svg class="chev" viewBox="0 0 16 16"><path d="M3 6l5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></summary>
+        <div class="card-b fields">
+          <div class="f"><span>Axis title</span><input type="text" data-k="xTitle"></div>
+          <div class="f"><span>Label angle <output class="out" id="xAngleOut"></output></span><input type="range" data-k="xAngle" min="0" max="90" step="5" aria-label="Label angle"></div>
+          <label class="chk"><input type="checkbox" data-k="xReverse"> Reverse column order</label>
+          <label class="chk"><input type="checkbox" data-k="xLabels"> Show column labels</label>
+          <label class="chk"><input type="checkbox" data-k="xTicks"> Tick marks</label>
+          <label class="chk"><input type="checkbox" data-k="xAxisLine"> Axis line</label>
+          <label class="chk"><input type="checkbox" data-k="gridV"> Vertical grid lines</label>
+        </div>
+      </details>
+
+      <details class="card">
+        <summary><span class="sum-t"><b>Bars and values</b><small>Width, gaps, corners, labels, totals</small></span><svg class="chev" viewBox="0 0 16 16"><path d="M3 6l5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></summary>
+        <div class="card-b fields">
+          <div class="f"><span>Bar width <output class="out" id="barWOut"></output></span><input type="range" data-k="barW" min="10" max="100" step="1" aria-label="Bar width"></div>
+          <div class="f"><span>Gap between segments <output class="out" id="gapOut"></output></span><input type="range" data-k="gap" min="0" max="10" step="1" aria-label="Gap"></div>
+          <div class="f"><span>Corner radius <output class="out" id="radiusOut"></output></span><input type="range" data-k="radius" min="0" max="24" step="1" aria-label="Corner radius"></div>
+          <label class="chk"><input type="checkbox" data-k="roundAll"> Round every segment, not just the top</label>
+          <label class="chk"><input type="checkbox" data-k="hatch"> Hatch patterns (for print or colour-blind readers)</label>
+          <div class="hr"></div>
+          <label class="chk"><input type="checkbox" data-k="segLabels"> Show values inside segments</label>
+          <div class="two">
+            <div class="f"><span>Show as</span><select data-k="segMode"><option value="value">Value</option><option value="percent">% of column</option></select></div>
+            <div class="f"><span>Decimals</span><select data-k="segDec"><option value="auto">Automatic</option><option value="0">0</option><option value="1">1</option><option value="2">2</option></select></div>
+          </div>
+          <label class="chk"><input type="checkbox" data-k="totals"> Show totals above columns</label>
+        </div>
+      </details>
+
+      <details class="card">
+        <summary><span class="sum-t"><b>Key (index)</b><small>Position, title, shape, order</small></span><svg class="chev" viewBox="0 0 16 16"><path d="M3 6l5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></summary>
+        <div class="card-b fields">
+          <label class="chk"><input type="checkbox" data-k="keyShow"> Show the key</label>
+          <div class="two">
+            <div class="f"><span>Position</span><select data-k="keyPos"><option value="right">Right</option><option value="left">Left</option><option value="top">Top</option><option value="bottom">Bottom</option><option value="inside">Inside plot</option></select></div>
+            <div class="f"><span>Title</span><input type="text" data-k="keyTitle" placeholder="e.g. Key"></div>
+          </div>
+          <div class="f"><span class="cap">Swatch shape</span>
+            <div class="seg-ctl full" data-k="keyShape" role="group" aria-label="Swatch shape"><button type="button" data-v="square">Square</button><button type="button" data-v="circle">Circle</button><button type="button" data-v="line">Bar</button></div></div>
+          <div class="f"><span>Text size <output class="out" id="keySizeOut"></output></span><input type="range" data-k="keySize" min="9" max="26" step="1" aria-label="Key text size"></div>
+          <label class="chk"><input type="checkbox" data-k="keyReverse"> List top of stack first (side keys)</label>
+          <label class="chk"><input type="checkbox" data-k="keyBox"> Draw a box around the key</label>
+        </div>
+      </details>
+
+      <details class="card">
+        <summary><span class="sum-t"><b>Text and colours</b><small>Fonts, palette, background, arrows</small></span><svg class="chev" viewBox="0 0 16 16"><path d="M3 6l5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></summary>
+        <div class="card-b fields">
+          <div class="f"><span>Font</span><select data-k="font"><option value="sans">Clean sans</option><option value="serif">Serif</option><option value="mono">Monospace</option><option value="round">Rounded</option><option value="hand">Handwritten</option></select></div>
+          <div class="f"><span>Text size <output class="out" id="fontSizeOut"></output></span><input type="range" data-k="fontSize" min="9" max="24" step="1" aria-label="Text size"></div>
+          <div class="f"><span>Title size <output class="out" id="titleSizeOut"></output></span><input type="range" data-k="titleSize" min="14" max="48" step="1" aria-label="Title size"></div>
+          <div class="f"><span class="cap">Title alignment</span>
+            <div class="seg-ctl full" data-k="titleAlign" role="group" aria-label="Title alignment"><button type="button" data-v="left">Left</button><button type="button" data-v="center">Centre</button></div></div>
+          <div class="hr"></div>
+          <div class="f"><span class="cap">Colour set (applies to every row)</span><div class="chips" id="palettes"></div>
+            <p class="hint">Change a single colour with the swatch next to its row in the data table.</p></div>
+          <div class="f"><span>Chart background</span><select data-k="surface"><option value="auto">Match the page theme</option><option value="light">White</option><option value="dark">Dark</option><option value="paper">Graph paper</option><option value="board">Blackboard</option></select></div>
+          <label class="chk"><input type="checkbox" data-k="bgCustom"> Use my own background colour</label>
+          <div class="f" id="bgRow"><span>Background colour</span><input type="color" data-k="bgColor" aria-label="Background colour"></div>
+          <label class="chk"><input type="checkbox" data-k="arrows"> Arrow tips on the axes</label>
+        </div>
+      </details>
+    </aside>
+  </div>
+  <div class="toast" id="toast" role="status"></div>
+</div>
+
+<script>
+(function(){
+'use strict';
+
+/* ---------- helpers ---------- */
+const $=(s,r)=>(r||document).querySelector(s), $$=(s,r)=>[...(r||document).querySelectorAll(s)];
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
+const isNum=v=>typeof v==='number'&&isFinite(v);
+
+const FONTS={
+  sans:"system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif",
+  serif:"Georgia, 'Times New Roman', Times, serif",
+  mono:"ui-monospace, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace",
+  round:"ui-rounded, 'Arial Rounded MT Bold', 'Trebuchet MS', Verdana, sans-serif",
+  hand:"'Segoe Print', 'Bradley Hand', 'Chalkboard SE', 'Comic Sans MS', 'Comic Neue', cursive"
+};
+const PALETTES={
+  standard:{name:'Standard',c:['#257de0','#f47230','#00b894','#f2a600','#ee7fac','#008a17','#6a4ce2','#ec4647']},
+  marker:{name:'Marker',c:['#2fcf68','#ffcf33','#3fa0ff','#ff6b8b','#ff9a3d','#9b7bff','#25c7c0','#d9694a']},
+  blues:{name:'Blues',c:['#0e3d7e','#1b64be','#338ced','#6aabf1','#9dc8f7','#0f4a96','#519ced','#cce3fd']},
+  warm:{name:'Warm',c:['#7f2704','#c2410c','#ea6a1a','#fd8d3c','#fdae6b','#fdd0a2','#a63603','#fee6ce']}
+};
+const THEMES={
+  light:{bg:'#ffffff',ink:'#191919',ink2:'#666666',grid:'#e3e3e3',minor:'#efefef',axis:'#8c8c8c',border:'#dcdfe6'},
+  dark:{bg:'#191919',ink:'#efefef',ink2:'#a3a3a3',grid:'#333333',minor:'#272727',axis:'#7a7a7a',border:'#343434'},
+  paper:{bg:'#fbfdff',ink:'#1b2a3a',ink2:'#4b5c70',grid:'#a9cbe3',minor:'#d3e6f2',axis:'#1b2a3a',border:'#bcd6e8',paper:true},
+  board:{bg:'#26302c',ink:'#f2f1e8',ink2:'#cbd1c5',grid:'#4d5a54',minor:'#38443f',axis:'#ecebdf',border:'#38443f'}
+};
+const SAMPLES={
+  ice:{title:'Favourite ice cream flavour',subtitle:'Two villages compared',xTitle:'Ice cream flavour',yTitle:'Number of people',
+    cats:['Strawberry','Vanilla','Pistachio','Mint Choc Chip','Other'],
+    rows:[['Village 1',[25,10,5,15,10]],['Village 2',[10,5,30,20,5]]]},
+  subjects:{title:'Favourite subject by class',subtitle:'Students in each class',xTitle:'Class',yTitle:'Number of students',
+    cats:['8A','8B','8C','8D'],
+    rows:[['Maths',[12,9,14,10]],['Science',[10,13,8,12]],['English',[8,7,9,11]],['Other',[5,6,4,3]]]},
+  goals:{title:'Goals scored per month',subtitle:'By type of goal',xTitle:'Month',yTitle:'Goals',
+    cats:['Aug','Sep','Oct','Nov','Dec'],
+    rows:[['Open play',[14,18,12,20,16]],['Set pieces',[6,8,5,9,7]],['Penalties',[2,3,1,4,2]]]}
+};
+const MAX_C=40, MAX_S=20, KEY='stackstudio.v1';
+
+function defaults(){
+  const d={
+    title:'',subtitle:'',titleAlign:'left',mode:'stacked',font:'sans',fontSize:13,titleSize:22,
+    W:820,H:520,pad:24,view:'fit',
+    yTitle:'',yMin:null,yMax:null,yStep:null,yMinor:0,yEvery:1,yDec:'auto',yPrefix:'',ySuffix:'',yThousands:true,
+    yLabels:true,yTicks:true,yAxisLine:true,gridH:true,gridStyle:'solid',
+    xTitle:'',xAngle:0,xReverse:false,xLabels:true,xTicks:true,xAxisLine:true,gridV:false,
+    barW:60,gap:2,radius:4,roundAll:false,hatch:false,segLabels:true,segMode:'value',segDec:'auto',totals:true,
+    keyShow:true,keyPos:'right',keyTitle:'Key',keyShape:'square',keySize:13,keyReverse:true,keyBox:false,
+    surface:'auto',bgCustom:false,bgColor:'#ffffff',arrows:false,palette:'standard',
+    categories:[],series:[]
+  };
+  applySample(d,'ice');
+  return d;
+}
+function applySample(d,key){
+  const s=SAMPLES[key], pal=PALETTES[d.palette||'standard'].c;
+  d.title=s.title;d.subtitle=s.subtitle;d.xTitle=s.xTitle;d.yTitle=s.yTitle;
+  d.categories=s.cats.slice();
+  d.series=s.rows.map((r,i)=>({name:r[0],color:pal[i%pal.length],visible:true,values:r[1].slice()}));
+  d.yMin=d.yMax=d.yStep=null;
+}
+function normalize(o){
+  const d=defaults();
+  if(!o||typeof o!=='object') return d;
+  for(const k of Object.keys(d)){
+    if(k==='categories'||k==='series'||!(k in o)) continue;
+    const dv=d[k], ov=o[k];
+    if(dv===null){ if(ov===null||isNum(ov)) d[k]=ov; }
+    else if(typeof dv==='number'){ if(isNum(ov)) d[k]=ov; }
+    else if(typeof dv===typeof ov) d[k]=ov;
+  }
+  if(Array.isArray(o.categories)&&o.categories.length&&Array.isArray(o.series)&&o.series.length){
+    d.categories=o.categories.slice(0,MAX_C).map(c=>String(c).slice(0,60));
+    d.series=o.series.slice(0,MAX_S).map((s,i)=>({
+      name:String((s&&s.name)??'Row '+(i+1)).slice(0,60),
+      color:/^#[0-9a-f]{6}$/i.test(s&&s.color)?s.color:PALETTES.standard.c[i%8],
+      visible:s&&s.visible===false?false:true,
+      values:d.categories.map((_,ci)=>{const v=s&&Array.isArray(s.values)?s.values[ci]:null;return isNum(v)?v:null;})
+    }));
+  }
+  return d;
+}
+
+let S;
+try{ const raw=localStorage.getItem(KEY); S=raw?normalize(JSON.parse(raw)):defaults(); }catch(e){ S=defaults(); }
+
+/* ---------- measuring ---------- */
+const mctx=document.createElement('canvas').getContext('2d');
+function tw(text,size,weight,ff){ mctx.font=(weight||400)+' '+size+'px '+ff; return mctx.measureText(String(text)).width; }
+function wrapText(text,maxW,size,ff,maxLines){
+  const words=String(text).split(/\s+/).filter(Boolean);
+  if(!words.length) return [''];
+  const lines=[]; let cur='';
+  for(const w of words){
+    const t=cur?cur+' '+w:w;
+    if(!cur||tw(t,size,400,ff)<=maxW) cur=t; else { lines.push(cur); cur=w; }
+  }
+  lines.push(cur);
+  if(lines.length>maxLines){ lines.length=maxLines; lines[maxLines-1]=lines[maxLines-1].replace(/\s*\S?$/,'')+'…'; }
+  return lines;
+}
+function lum(hex){
+  const c=[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)/255).map(v=>v<=.03928?v/12.92:Math.pow((v+.055)/1.055,2.4));
+  return .2126*c[0]+.7152*c[1]+.0722*c[2];
+}
+function textOn(hex){
+  const L=lum(hex);
+  return (1.05)/(L+.05) >= (L+.05)/(lum('#0b0b0b')+.05) ? '#ffffff' : '#0b0b0b';
+}
+function decimalsOf(x){ const s=String(+(+x).toFixed(8)); const p=s.indexOf('.'); return p<0?0:s.length-p-1; }
+function fmt(v,dec,thousands){
+  const o={useGrouping:thousands!==false};
+  if(dec==='auto'){ o.minimumFractionDigits=0; o.maximumFractionDigits=2; }
+  else { o.minimumFractionDigits=o.maximumFractionDigits=+dec; }
+  return (+v).toLocaleString('en-US',o);
+}
+function niceStep(range){
+  if(!(range>0)) return 1;
+  const start=Math.floor(Math.log10(range/10))-1;
+  for(let e=start;e<start+8;e++) for(const m of [1,2,2.5,5]){
+    const s=+(m*Math.pow(10,e)).toPrecision(12);
+    if(range/s<=10) return s;
+  }
+  return range/5;
+}
+
+/* ---------- model ---------- */
+function compute(){
+  const catIdx=S.categories.map((_,i)=>i); if(S.xReverse) catIdx.reverse();
+  const ser=S.series.map((s,i)=>({s,i})).filter(o=>o.s.visible);
+  const val=(si,ci)=>Math.max(0,+S.series[si].values[ci]||0);
+  const totals=catIdx.map(ci=>ser.reduce((a,o)=>a+val(o.i,ci),0));
+  let dataMax;
+  if(S.mode==='percent') dataMax=100;
+  else if(S.mode==='grouped') dataMax=Math.max(0,...catIdx.flatMap(ci=>ser.map(o=>val(o.i,ci))));
+  else dataMax=Math.max(0,...totals);
+
+  const warns=[];
+  const min=isNum(S.yMin)?S.yMin:0;
+  let max=null, step=null;
+  if(isNum(S.yMax)){ if(S.yMax>min) max=S.yMax; else warns.push('Max must be larger than min, so the automatic max is used.'); }
+  if(isNum(S.yStep)){ if(S.yStep>0) step=S.yStep; else warns.push('Step must be above 0, so the automatic step is used.'); }
+  if(!step) step=niceStep(max!==null?max-min:Math.max(dataMax-min,0));
+  if(max===null) max=dataMax>min?min+Math.ceil((dataMax-min)/step-1e-9)*step:min+step*5;
+  if((max-min)/step>200){ step=niceStep(max-min); warns.push('That step gives too many ticks, so it was adjusted.'); }
+  const ticks=[];
+  for(let i=0;i<400;i++){ const v=+(min+i*step).toFixed(10); if(v>max+1e-9) break; ticks.push(v); }
+  return {catIdx,ser,val,totals,dataMax,scale:{min,max,step,ticks},warns};
+}
+
+/* ---------- chart ---------- */
+function isDarkPage(){
+  const t=document.documentElement.getAttribute('data-theme');
+  if(t==='dark') return true; if(t==='light') return false;
+  return window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches;
+}
+function themeFor(){
+  let key=S.surface;
+  if(key==='auto') key=isDarkPage()?'dark':'light';
+  let th=Object.assign({},THEMES[key]||THEMES.light);
+  if(S.bgCustom){
+    const base=lum(S.bgColor)<.35?THEMES.dark:THEMES.light;
+    th=Object.assign({},base,{bg:S.bgColor,paper:false});
+  }
+  return th;
+}
+function rp(x,y,w,h,tl,tr,br,bl){
+  const f=n=>+n.toFixed(2);
+  return 'M'+f(x+tl)+','+f(y)+'H'+f(x+w-tr)+(tr?'A'+tr+','+tr+' 0 0 1 '+f(x+w)+','+f(y+tr):'')+
+    'V'+f(y+h-br)+(br?'A'+br+','+br+' 0 0 1 '+f(x+w-br)+','+f(y+h):'')+
+    'H'+f(x+bl)+(bl?'A'+bl+','+bl+' 0 0 1 '+f(x)+','+f(y+h-bl):'')+
+    'V'+f(y+tl)+(tl?'A'+tl+','+tl+' 0 0 1 '+f(x+tl)+','+f(y):'')+'Z';
+}
+function swatch(shape,x,y,sz,color,hatchId){
+  let s;
+  if(shape==='circle') s='<circle cx="'+(x+sz/2)+'" cy="'+(y+sz/2)+'" r="'+sz/2+'" fill="'+color+'"/>';
+  else if(shape==='line') s='<rect x="'+x+'" y="'+(y+sz*.3)+'" width="'+sz*1.5+'" height="'+sz*.4+'" rx="'+sz*.2+'" fill="'+color+'"/>';
+  else s='<rect x="'+x+'" y="'+y+'" width="'+sz+'" height="'+sz+'" rx="3" fill="'+color+'"/>';
+  return s;
+}
+
+let lastGeom=null;
+function build(){
+  const ff=FONTS[S.font]||FONTS.sans, th=themeFor();
+  const W=clamp(Math.round(S.W)||820,200,3000), H=clamp(Math.round(S.H)||520,200,3000);
+  const P=clamp(S.pad,4,120), fs=clamp(S.fontSize,8,40), ts=clamp(S.titleSize,10,80);
+  const m=compute(), sc=m.scale, n=m.catIdx.length, vs=m.ser;
+  const o=[]; const grid=S.gridStyle==='dash'?'6 4':S.gridStyle==='dot'?'1.5 4':'';
+  const hatchOn=S.hatch;
+  const svgHead=(extra)=>'<svg xmlns="http://www.w3.org/2000/svg" width="'+W+'" height="'+H+'" viewBox="0 0 '+W+' '+H+'" font-family="'+esc(ff)+'" role="img" aria-label="'+esc((S.title||'Chart')+'. '+({stacked:'Stacked',percent:'100% stacked',grouped:'Side by side'}[S.mode])+' column chart with '+n+' columns and '+vs.length+' series.')+'">';
+  if(!n||!vs.length){
+    lastGeom=null;
+    return svgHead()+'<rect width="'+W+'" height="'+H+'" fill="'+th.bg+'"/><text x="'+W/2+'" y="'+H/2+'" text-anchor="middle" font-size="'+fs+'" fill="'+th.ink2+'">Add at least one column and one visible row to see the chart.</text></svg>';
+  }
+
+  /* title block */
+  let cy=P, titleY=0, subY=0;
+  const hasT=!!S.title.trim(), hasSub=!!S.subtitle.trim();
+  if(hasT){ titleY=P+ts*.88; cy=P+ts*1.15; }
+  if(hasSub){ cy+=(hasT?4:0)+fs*1.1; subY=cy; cy+=fs*.3; }
+  if(hasT||hasSub) cy+=14;
+  let top=cy, left=P, right=W-P, bottom=H-P;
+
+  /* key layout */
+  const ks=clamp(S.keySize,8,40), sw=Math.round(ks*.95), rowH=Math.max(ks,sw)+10, kpad=(S.keyBox||S.keyPos==='inside')?12:0;
+  const vertKey=S.keyPos==='left'||S.keyPos==='right'||S.keyPos==='inside';
+  let items=vs.map(o2=>({name:S.series[o2.i].name,color:S.series[o2.i].color,i:o2.i}));
+  if(vertKey&&S.keyReverse&&S.mode!=='grouped') items=items.slice().reverse();
+  const swW=S.keyShape==='line'?sw*1.5:sw;
+  const kTitle=S.keyTitle.trim();
+  let key=null;
+  if(S.keyShow){
+    if(vertKey){
+      const tW=kTitle?tw(kTitle,ks,700,ff):0;
+      const iW=Math.max(...items.map(it=>tw(it.name,ks,400,ff)+swW+8));
+      const inner=Math.max(tW,iW);
+      const innerH=(kTitle?rowH:0)+items.length*rowH-10;
+      key={w:inner+2*kpad,h:innerH+2*kpad,rows:null};
+      if(S.keyPos==='right'){ key.x=W-P-key.w; right=key.x-18; key.y=top; }
+      else if(S.keyPos==='left'){ key.x=P; left=P+key.w+18; key.y=top; }
+    } else {
+      const avail=W-2*P-2*kpad;
+      const entries=[]; if(kTitle) entries.push({title:true,w:tw(kTitle,ks,700,ff)});
+      items.forEach(it=>entries.push({it,w:tw(it.name,ks,400,ff)+swW+8}));
+      const rows=[]; let r=[],rw=0;
+      entries.forEach(e=>{ const add=(r.length?20:0)+e.w; if(r.length&&rw+add>avail){ rows.push({r,w:rw}); r=[];rw=0; } rw+=(r.length?20:0)+e.w; r.push(e); });
+      rows.push({r,w:rw});
+      key={w:Math.max(...rows.map(x=>x.w))+2*kpad,h:rows.length*rowH-10+2*kpad,rows};
+      key.x=(W-key.w)/2;
+      if(S.keyPos==='top'){ key.y=top; top+=key.h+14; } else { key.y=bottom-key.h; bottom-=key.h+14; }
+    }
+  }
+  if(S.arrows){ top+=10; right-=10; }
+  const capRoom=(S.totals&&S.mode!=='grouped')||(S.segLabels&&S.mode==='grouped')?fs+6:0;
+  top+=capRoom;
+
+  /* y axis space */
+  const suffix=S.ySuffix||(S.mode==='percent'?'%':'');
+  const yDec=S.yDec==='auto'?decimalsOf(sc.step):+S.yDec;
+  const yLab=sc.ticks.map((t,i)=>i%Math.max(1,+S.yEvery)===0?S.yPrefix+fmt(t,yDec,S.yThousands)+suffix:'');
+  const yTitleX=left+fs;
+  const hasYT=!!S.yTitle.trim(), hasXT=!!S.xTitle.trim();
+  if(hasYT) left+=fs*1.15+10;
+  if(S.yLabels) left+=Math.max(...yLab.map(t=>tw(t,fs,400,ff)))+(S.yTicks?5:0)+8; else left+=S.yTicks?6:2;
+
+  /* x axis space */
+  const catNames=m.catIdx.map(ci=>S.categories[ci]);
+  const a=clamp(S.xAngle,0,90)*Math.PI/180;
+  if(a>0&&S.xLabels){ const fw=tw(catNames[0],fs,400,ff); left=Math.max(left,P+fw*Math.cos(a)-((right-left)/n)/2); }
+  const slot0=(right-left)/n;
+  let xLines=null, xH=0;
+  if(S.xLabels){
+    if(a===0){ xLines=catNames.map(t=>wrapText(t,Math.max(30,slot0-8),fs,ff,4)); xH=Math.max(...xLines.map(l=>l.length))*fs*1.2; }
+    else xH=Math.max(...catNames.map(t=>tw(t,fs,400,ff)*Math.sin(a)+fs*1.2*Math.cos(a)));
+  }
+  const xBlock=(S.xLabels?(S.xTicks?5:0)+8+xH:(S.xTicks?6:2))+(hasXT?fs*1.15+12:0);
+  const bottomFull=bottom;
+  bottom-=xBlock;
+
+  let px0=left,px1=right,py0=top,py1=bottom;
+  if(px1-px0<50) px1=px0+50;
+  if(py1-py0<50) py1=py0+50;
+  const slot=(px1-px0)/n, pw=px1-px0, ph=py1-py0;
+  const sy=v=>py1-(v-sc.min)/(sc.max-sc.min)*ph;
+  const base=sy(Math.max(sc.min,0));
+
+  /* defs */
+  o.push(svgHead());
+  o.push('<defs><clipPath id="plotclip"><rect x="'+px0+'" y="'+py0+'" width="'+pw+'" height="'+ph+'"/></clipPath>');
+  if(hatchOn) S.series.forEach((s,i)=>{
+    const ang=i%2?135:45, ink=lum(s.color)>.35?'rgba(0,0,0,.30)':'rgba(255,255,255,.38)';
+    o.push('<pattern id="ht'+i+'" patternUnits="userSpaceOnUse" width="7" height="7" patternTransform="rotate('+ang+')"><line x1="0" y1="0" x2="0" y2="7" stroke="'+ink+'" stroke-width="2.2"/></pattern>');
+  });
+  if(th.paper) o.push('<pattern id="paperbg" patternUnits="userSpaceOnUse" width="16" height="16"><path d="M16 0H0V16" fill="none" stroke="'+th.minor+'" stroke-width="1"/></pattern>');
+  o.push('</defs>');
+  o.push('<rect width="'+W+'" height="'+H+'" fill="'+th.bg+'"/>');
+  if(th.paper) o.push('<rect width="'+W+'" height="'+H+'" fill="url(#paperbg)"/>');
+
+  /* title */
+  const tx=S.titleAlign==='center'?W/2:P, tan=S.titleAlign==='center'?'middle':'start';
+  if(hasT) o.push('<text x="'+tx+'" y="'+titleY+'" text-anchor="'+tan+'" font-size="'+ts+'" font-weight="700" fill="'+th.ink+'">'+esc(S.title)+'</text>');
+  if(hasSub) o.push('<text x="'+tx+'" y="'+subY+'" text-anchor="'+tan+'" font-size="'+fs+'" fill="'+th.ink2+'">'+esc(S.subtitle)+'</text>');
+
+  /* grid */
+  const dashAttr=grid?' stroke-dasharray="'+grid+'"':'';
+  if(S.gridH){
+    const minorN=+S.yMinor;
+    if(minorN>0) sc.ticks.forEach(t=>{ for(let k=1;k<=minorN;k++){ const v=t+sc.step*k/(minorN+1); if(v<sc.max-1e-9){ const y=sy(v); o.push('<line x1="'+px0+'" x2="'+px1+'" y1="'+y+'" y2="'+y+'" stroke="'+th.minor+'" stroke-width="1"/>'); } } });
+    sc.ticks.forEach((t,i)=>{ if(t===sc.min) return; const y=sy(t); o.push('<line x1="'+px0+'" x2="'+px1+'" y1="'+y+'" y2="'+y+'" stroke="'+th.grid+'" stroke-width="1"'+dashAttr+'/>'); });
+  }
+  if(S.gridV) for(let i=1;i<n;i++){ const x=px0+i*slot; o.push('<line x1="'+x+'" x2="'+x+'" y1="'+py0+'" y2="'+py1+'" stroke="'+th.grid+'" stroke-width="1"'+dashAttr+'/>'); }
+
+  /* bars */
+  const segs=[], labels=[], tots=[];
+  const R=clamp(S.radius,0,60), gap=clamp(S.gap,0,20), bwFrac=clamp(S.barW,5,100)/100;
+  o.push('<g clip-path="url(#plotclip)">');
+  m.catIdx.forEach((ci,pos)=>{
+    const cx=px0+(pos+.5)*slot, gw=slot*bwFrac, total=m.totals[pos];
+    const vals=vs.map(o2=>m.val(o2.i,ci));
+    if(S.mode==='grouped'){
+      const cnt=vs.length, bw=Math.max(1,(gw-gap*(cnt-1))/cnt);
+      vs.forEach((o2,k)=>{
+        const v=vals[k]; const x=cx-gw/2+k*(bw+gap); const yt=sy(v), h=base-yt;
+        const col=S.series[o2.i].color;
+        if(h>0.3){
+          const r=Math.min(R,bw/2,h); const d=S.roundAll?rp(x,yt,bw,h,r,r,r,r):rp(x,yt,bw,h,r,r,0,0);
+          segs.push('<path class="seg" data-s="'+o2.i+'" data-c="'+ci+'" d="'+d+'" fill="'+col+'"/>');
+          if(hatchOn) segs.push('<path d="'+d+'" fill="url(#ht'+o2.i+')" pointer-events="none"/>');
+        }
+        if(S.segLabels&&v>0){
+          const t=S.segMode==='percent'?fmt(total?v/total*100:0,S.segDec)+'%':fmt(v,S.segDec);
+          if(tw(t,fs-1,600,ff)<=bw+gap+6&&yt-5>py0-capRoom) labels.push('<text x="'+(x+bw/2)+'" y="'+(yt-5)+'" text-anchor="middle" font-size="'+(fs-1)+'" font-weight="600" fill="'+th.ink+'">'+esc(t)+'</text>');
+        }
+      });
+    } else {
+      let cum=0, first=true; let last=-1; vals.forEach((v,k)=>{ if(v>0) last=k; });
+      const scale=S.mode==='percent'?(total?100/total:0):1;
+      vs.forEach((o2,k)=>{
+        const v=vals[k]*scale; if(vals[k]<=0){ return; }
+        const yt=sy(cum+v); let yb=sy(cum); if(!first) yb-=gap; first=false;
+        const h=yb-yt; cum+=v;
+        const col=S.series[o2.i].color, x=cx-gw/2;
+        if(h>0.3){
+          const top2=k===last; const r=Math.min(R,gw/2,h/(S.roundAll?2:1));
+          const d=S.roundAll?rp(x,yt,gw,h,r,r,r,r):rp(x,yt,gw,h,top2?r:0,top2?r:0,0,0);
+          segs.push('<path class="seg" data-s="'+o2.i+'" data-c="'+ci+'" d="'+d+'" fill="'+col+'"/>');
+          if(hatchOn) segs.push('<path d="'+d+'" fill="url(#ht'+o2.i+')" pointer-events="none"/>');
+          if(S.segLabels){
+            const t=S.segMode==='percent'?fmt(total?vals[k]/total*100:0,S.segDec)+'%':fmt(vals[k],S.segDec);
+            const tww=tw(t,fs,600,ff);
+            if(h>=fs*1.35&&tww+10<=gw&&yt+h/2>py0) labels.push('<text x="'+cx+'" y="'+(yt+h/2+fs*.35)+'" text-anchor="middle" font-size="'+fs+'" font-weight="600" fill="'+textOn(col)+'">'+esc(t)+'</text>');
+          }
+        }
+      });
+      if(S.totals&&total>0){
+        const topV=S.mode==='percent'?100:total; const y=sy(Math.min(topV,sc.max))-6;
+        tots.push('<text x="'+cx+'" y="'+y+'" text-anchor="middle" font-size="'+fs+'" font-weight="700" fill="'+th.ink+'">'+esc(fmt(total,S.segDec))+'</text>');
+      }
+    }
+  });
+  o.push(segs.join('')); o.push('</g>');
+  o.push(labels.join('')); o.push(tots.join(''));
+
+  /* axes */
+  const aw=1.6;
+  if(S.yAxisLine){ const ext=S.arrows?10:0; o.push('<line x1="'+px0+'" x2="'+px0+'" y1="'+(py1+0.8)+'" y2="'+(py0-ext)+'" stroke="'+th.axis+'" stroke-width="'+aw+'"/>'); if(S.arrows) o.push('<path d="M'+px0+','+(py0-ext-6)+'l-4.5,9h9z" fill="'+th.axis+'"/>'); }
+  if(S.xAxisLine){ const ext=S.arrows?10:0; o.push('<line x1="'+(px0-0.8)+'" x2="'+(px1+ext)+'" y1="'+py1+'" y2="'+py1+'" stroke="'+th.axis+'" stroke-width="'+aw+'"/>'); if(S.arrows) o.push('<path d="M'+(px1+ext+6)+','+py1+'l-9,-4.5v9z" fill="'+th.axis+'"/>'); }
+  if(S.yTicks) sc.ticks.forEach(t=>{ const y=sy(t); o.push('<line x1="'+(px0-5)+'" x2="'+px0+'" y1="'+y+'" y2="'+y+'" stroke="'+th.axis+'" stroke-width="1.2"/>'); });
+  if(S.yLabels) sc.ticks.forEach((t,i)=>{ if(!yLab[i]) return; const y=sy(t); o.push('<text x="'+(px0-(S.yTicks?9:6))+'" y="'+(y+fs*.35)+'" text-anchor="end" font-size="'+fs+'" fill="'+th.ink2+'">'+esc(yLab[i])+'</text>'); });
+  m.catIdx.forEach((ci,pos)=>{
+    const cx=px0+(pos+.5)*slot;
+    if(S.xTicks) o.push('<line x1="'+cx+'" x2="'+cx+'" y1="'+py1+'" y2="'+(py1+5)+'" stroke="'+th.axis+'" stroke-width="1.2"/>');
+    if(!S.xLabels) return;
+    const ty=py1+(S.xTicks?5:0)+8;
+    if(a===0){
+      const lines=xLines[pos];
+      o.push('<text text-anchor="middle" font-size="'+fs+'" fill="'+th.ink2+'">'+lines.map((l,li)=>'<tspan x="'+cx+'" y="'+(ty+fs*.85+li*fs*1.2)+'">'+esc(l)+'</tspan>').join('')+'</text>');
+    } else {
+      const deg=clamp(S.xAngle,0,90), sx=cx+fs*.35*Math.sin(a), sy2=ty+fs*.5;
+      o.push('<text transform="translate('+sx+','+sy2+') rotate(-'+deg+')" text-anchor="end" font-size="'+fs+'" fill="'+th.ink2+'">'+esc(catNames[pos])+'</text>');
+    }
+  });
+  if(hasXT) o.push('<text x="'+(px0+px1)/2+'" y="'+(bottomFull-fs*.15)+'" text-anchor="middle" font-size="'+fs+'" font-weight="600" fill="'+th.ink+'">'+esc(S.xTitle)+'</text>');
+  if(hasYT) o.push('<text transform="translate('+yTitleX+','+(py0+py1)/2+') rotate(-90)" text-anchor="middle" font-size="'+fs+'" font-weight="600" fill="'+th.ink+'">'+esc(S.yTitle)+'</text>');
+
+  /* key */
+  if(key){
+    if(S.keyPos==='inside'){ key.x=px1-key.w-10; key.y=py0+10; }
+    const kx=key.x, ky=key.y;
+    if(S.keyBox||S.keyPos==='inside') o.push('<rect x="'+kx+'" y="'+ky+'" width="'+key.w+'" height="'+key.h+'" rx="8" fill="'+th.bg+'" stroke="'+th.border+'" stroke-width="1.2"/>');
+    const pad2=(S.keyBox||S.keyPos==='inside')?(kpad||10):0;
+    const drawItem=(it,x,y)=>{
+      let s=swatch(S.keyShape,x,y,sw,it.color);
+      if(hatchOn){ const hs=S.keyShape==='circle'?'<circle cx="'+(x+sw/2)+'" cy="'+(y+sw/2)+'" r="'+sw/2+'" fill="url(#ht'+it.i+')"/>':S.keyShape==='line'?'<rect x="'+x+'" y="'+(y+sw*.3)+'" width="'+sw*1.5+'" height="'+sw*.4+'" rx="'+sw*.2+'" fill="url(#ht'+it.i+')"/>':'<rect x="'+x+'" y="'+y+'" width="'+sw+'" height="'+sw+'" rx="3" fill="url(#ht'+it.i+')"/>'; s+=hs; }
+      return s+'<text x="'+(x+swW+8)+'" y="'+(y+sw/2+ks*.35)+'" font-size="'+ks+'" fill="'+th.ink+'">'+esc(it.name)+'</text>';
+    };
+    if(key.rows){
+      key.rows.forEach((row,ri)=>{
+        let x=kx+(key.w-row.w)/2; const y=ky+pad2+ri*rowH;
+        row.r.forEach(e=>{
+          if(e.title) o.push('<text x="'+x+'" y="'+(y+sw/2+ks*.35)+'" font-size="'+ks+'" font-weight="700" fill="'+th.ink+'">'+esc(kTitle)+'</text>');
+          else o.push(drawItem(e.it,x,y));
+          x+=e.w+20;
+        });
+      });
+    } else {
+      let y=ky+pad2;
+      if(kTitle){ o.push('<text x="'+(kx+pad2)+'" y="'+(y+sw/2+ks*.35)+'" font-size="'+ks+'" font-weight="700" fill="'+th.ink+'">'+esc(kTitle)+'</text>'); y+=rowH; }
+      items.forEach(it=>{ o.push(drawItem(it,kx+pad2,y)); y+=rowH; });
+    }
+  }
+  o.push('</svg>');
+  lastGeom={m};
+  return o.join('');
+}
+
+/* ---------- rendering & sync ---------- */
+const sheet=$('#sheet'), stage=$('#stage'), tip=$('#tip');
+let saveT=null;
+function persist(){
+  clearTimeout(saveT);
+  saveT=setTimeout(()=>{ try{ localStorage.setItem(KEY,JSON.stringify(S)); }catch(e){} },300);
+}
+function renderChart(){
+  sheet.innerHTML=build();
+  stage.className='stage '+(S.view==='actual'?'actual':'fit');
+  $('#sizeRead').textContent=clamp(Math.round(S.W),200,3000)+' × '+clamp(Math.round(S.H),200,3000)+' px';
+  const m=lastGeom&&lastGeom.m;
+  if(m){
+    const setAuto=(id,key,val)=>{ const el=$('#'+id); if(S[key]===null&&document.activeElement!==el) el.value=+(+val).toFixed(8); $('[data-auto="'+key+'"]').checked=S[key]===null; };
+    setAuto('yMin','yMin',m.scale.min); setAuto('yMax','yMax',m.scale.max); setAuto('yStep','yStep',m.scale.step);
+    const note=$('#scaleNote');
+    note.className='hint'+(m.warns.length?' warn':'');
+    note.textContent=m.warns.length?m.warns.join(' '):'Data goes up to '+(+m.dataMax.toFixed(4))+'. The axis runs '+m.scale.min+' to '+m.scale.max+' in steps of '+m.scale.step+'.';
+  }
+  persist();
+}
+function syncOutputs(){
+  const set=(id,t)=>{ const e=$('#'+id); if(e) e.textContent=t; };
+  set('xAngleOut',S.xAngle+'°'); set('barWOut',S.barW+'% of column'); set('gapOut',S.gap+' px'); set('radiusOut',S.radius+' px');
+  set('keySizeOut',S.keySize+' px'); set('fontSizeOut',S.fontSize+' px'); set('titleSizeOut',S.titleSize+' px');
+  $('#bgRow').hidden=!S.bgCustom;
+}
+function syncControls(){
+  $$('[data-k]').forEach(el=>{
+    const k=el.dataset.k; if(!(k in S)) return;
+    if(el.classList.contains('seg-ctl')){ $$('button',el).forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.v===String(S[k])))); return; }
+    if(el===document.activeElement) return;
+    if(el.type==='checkbox') el.checked=!!S[k]; else el.value=S[k];
+  });
+  $$('#presets .chip').forEach(c=>c.setAttribute('aria-pressed',String(+c.dataset.w===S.W&&+c.dataset.h===S.H)));
+  $$('#palettes .chip').forEach(c=>c.setAttribute('aria-pressed',String(c.dataset.p===S.palette)));
+  syncOutputs();
+}
+document.addEventListener('input',e=>{
+  const el=e.target.closest&&e.target.closest('[data-k]'); if(!el||el.classList.contains('seg-ctl')) return;
+  const k=el.dataset.k; if(!(k in S)) return;
+  if(el.type==='checkbox') S[k]=el.checked;
+  else if(el.type==='number'||el.type==='range'){ const v=parseFloat(el.value); if(!isFinite(v)) return; S[k]=v; }
+  else S[k]=el.value;
+  $$('[data-k="'+k+'"]').forEach(x=>{ if(x!==el&&x.type!=='checkbox'&&!x.classList.contains('seg-ctl')) x.value=S[k]; });
+  if(k==='W'||k==='H') $$('#presets .chip').forEach(c=>c.setAttribute('aria-pressed',String(+c.dataset.w===S.W&&+c.dataset.h===S.H)));
+  syncOutputs(); renderChart();
+});
+document.addEventListener('change',e=>{
+  const el=e.target.closest&&e.target.closest('[data-k]'); if(!el||el.tagName!=='SELECT') return;
+  const k=el.dataset.k; if(!(k in S)) return;
+  const dv=defaults()[k]; S[k]=typeof dv==='number'?+el.value:el.value;
+  syncOutputs(); renderChart();
+});
+document.addEventListener('click',e=>{
+  const b=e.target.closest('.seg-ctl button'); if(!b) return;
+  const k=b.parentElement.dataset.k; S[k]=b.dataset.v; syncControls(); renderChart();
+});
+/* scale inputs with Auto */
+['yMin','yMax','yStep'].forEach(k=>{
+  const el=$('#'+k), auto=$('[data-auto="'+k+'"]');
+  el.addEventListener('input',()=>{ const v=parseFloat(el.value); S[k]=isFinite(v)?v:null; renderChart(); });
+  auto.addEventListener('change',()=>{
+    if(auto.checked){ S[k]=null; }
+    else { const sc=lastGeom&&lastGeom.m.scale; S[k]=sc?+(+sc[k.slice(1).toLowerCase()]).toFixed(8):0; el.value=S[k]; }
+    renderChart();
+  });
+});
+
+/* presets & palettes UI */
+[['4 : 3',800,600],['16 : 9',960,540],['3 : 2',900,600],['Square',640,640],['Wide',1200,500],['Portrait',640,800]].forEach(p=>{
+  const b=document.createElement('button'); b.type='button'; b.className='chip'; b.dataset.w=p[1]; b.dataset.h=p[2];
+  b.innerHTML=esc(p[0])+' <span class="out">'+p[1]+'×'+p[2]+'</span>';
+  b.addEventListener('click',()=>{ S.W=p[1]; S.H=p[2]; syncControls(); renderChart(); });
+  $('#presets').appendChild(b);
+});
+Object.keys(PALETTES).forEach(k=>{
+  const b=document.createElement('button'); b.type='button'; b.className='chip'; b.dataset.p=k;
+  b.innerHTML='<span class="dots">'+PALETTES[k].c.slice(0,4).map(c=>'<i style="background:'+c+'"></i>').join('')+'</span>'+esc(PALETTES[k].name);
+  b.addEventListener('click',()=>{ S.palette=k; S.series.forEach((s,i)=>s.color=PALETTES[k].c[i%8]); syncControls(); renderTable(); renderChart(); });
+  $('#palettes').appendChild(b);
+});
+
+/* ---------- data table ---------- */
+const tbl=$('#tbl');
+const nextColor=()=>PALETTES[S.palette].c[S.series.length%8];
+function addCat(name){ if(S.categories.length>=MAX_C) return false; S.categories.push(name||'Column '+(S.categories.length+1)); S.series.forEach(s=>s.values.push(0)); return true; }
+function addSer(name){ if(S.series.length>=MAX_S) return false; S.series.push({name:name||'Row '+(S.series.length+1),color:nextColor(),visible:true,values:S.categories.map(()=>0)}); return true; }
+function totalOf(c){ return S.series.reduce((a,s)=>a+Math.max(0,+s.values[c]||0),0); }
+function renderTable(){
+  const nC=S.categories.length, nS=S.series.length;
+  let h='<thead><tr><th class="corner" scope="col">Rows ↓ &nbsp; Columns →</th>';
+  S.categories.forEach((c,i)=>{
+    h+='<th scope="col"><div class="hc"><input class="cin" data-cat="'+i+'" value="'+esc(c)+'" aria-label="Column '+(i+1)+' name"><span class="mini">'+
+      '<button type="button" data-act="catL" data-i="'+i+'" title="Move left" aria-label="Move column left"'+(i===0?' disabled':'')+'>‹</button>'+
+      '<button type="button" data-act="catR" data-i="'+i+'" title="Move right" aria-label="Move column right"'+(i===nC-1?' disabled':'')+'>›</button>'+
+      '<button type="button" data-act="catX" data-i="'+i+'" title="Remove column" aria-label="Remove column"'+(nC<2?' disabled':'')+'>×</button></span></div></th>';
+  });
+  h+='<th class="addcol"><button class="btn quiet" type="button" data-act="addCat" title="Add column" aria-label="Add column">+</button></th></tr></thead><tbody>';
+  S.series.forEach((s,r)=>{
+    h+='<tr><th class="rowh" scope="row"><div class="rh"><input type="color" data-col="'+r+'" value="'+s.color+'" aria-label="Colour for '+esc(s.name)+'"><input class="sin" data-ser="'+r+'" value="'+esc(s.name)+'" aria-label="Row '+(r+1)+' name"><span class="mini">'+
+      '<button type="button" class="eye" data-act="eye" data-i="'+r+'" aria-pressed="'+s.visible+'" title="Show or hide this row in the chart" aria-label="Show or hide row">◉</button>'+
+      '<button type="button" data-act="serU" data-i="'+r+'" title="Move up" aria-label="Move row up"'+(r===0?' disabled':'')+'>↑</button>'+
+      '<button type="button" data-act="serD" data-i="'+r+'" title="Move down" aria-label="Move row down"'+(r===nS-1?' disabled':'')+'>↓</button>'+
+      '<button type="button" data-act="serX" data-i="'+r+'" title="Remove row" aria-label="Remove row"'+(nS<2?' disabled':'')+'>×</button></span></div></th>';
+    S.categories.forEach((c,ci)=>{
+      const v=s.values[ci];
+      h+='<td><input class="vin'+(v<0?' bad':'')+'" inputmode="decimal" data-r="'+r+'" data-c="'+ci+'" value="'+(v===null||v===undefined?'':v)+'" aria-label="'+esc(s.name)+', '+esc(c)+'"></td>';
+    });
+    h+='<td></td></tr>';
+  });
+  h+='<tr><th class="addcol" style="text-align:left;padding:4px 6px;width:auto"><button class="btn quiet" type="button" data-act="addSer">+ Add row</button></th>'+S.categories.map(()=>'<td></td>').join('')+'<td></td></tr></tbody>';
+  h+='<tfoot><tr><th class="rowh tot" style="text-align:left" scope="row">Total</th>'+S.categories.map((c,i)=>'<td class="tot" id="tot'+i+'">'+fmt(totalOf(i),'auto')+'</td>').join('')+'<td></td></tr></tfoot>';
+  tbl.innerHTML=h;
+}
+function refreshTotals(){ S.categories.forEach((c,i)=>{ const t=$('#tot'+i); if(t) t.textContent=fmt(totalOf(i),'auto'); }); }
+function parseVal(t){ t=String(t).trim().replace(/,/g,''); if(t==='') return null; const v=parseFloat(t); return isFinite(v)?v:undefined; }
+tbl.addEventListener('input',e=>{
+  const el=e.target;
+  if(el.dataset.cat!==undefined){ S.categories[+el.dataset.cat]=el.value; renderChart(); }
+  else if(el.dataset.ser!==undefined){ S.series[+el.dataset.ser].name=el.value; renderChart(); }
+  else if(el.dataset.col!==undefined){ S.series[+el.dataset.col].color=el.value; renderChart(); }
+  else if(el.dataset.r!==undefined){
+    const v=parseVal(el.value);
+    if(v===undefined){ el.classList.add('bad'); return; }
+    el.classList.toggle('bad',v!==null&&v<0);
+    el.title=v!==null&&v<0?'Negative values are drawn as 0 in stacked columns':'';
+    S.series[+el.dataset.r].values[+el.dataset.c]=v; refreshTotals(); renderChart();
+  }
+});
+tbl.addEventListener('keydown',e=>{
+  const el=e.target; if(e.key!=='Enter'||el.dataset.r===undefined) return;
+  e.preventDefault();
+  const r=+el.dataset.r+(e.shiftKey?-1:1), nx=$('.vin[data-r="'+r+'"][data-c="'+el.dataset.c+'"]');
+  if(nx){ nx.focus(); nx.select(); }
+});
+tbl.addEventListener('click',e=>{
+  const b=e.target.closest('button[data-act]'); if(!b) return;
+  const act=b.dataset.act, i=+b.dataset.i;
+  const mv=(arr,i,j)=>{ if(j<0||j>=arr.length) return; const t=arr[i]; arr[i]=arr[j]; arr[j]=t; };
+  if(act==='catL'||act==='catR'){ const j=act==='catL'?i-1:i+1; mv(S.categories,i,j); S.series.forEach(s=>mv(s.values,i,j)); }
+  else if(act==='catX'){ if(S.categories.length<2) return; S.categories.splice(i,1); S.series.forEach(s=>s.values.splice(i,1)); }
+  else if(act==='serU') mv(S.series,i,i-1);
+  else if(act==='serD') mv(S.series,i,i+1);
+  else if(act==='serX'){ if(S.series.length<2) return; S.series.splice(i,1); }
+  else if(act==='eye'){ S.series[i].visible=!S.series[i].visible; }
+  else if(act==='addCat'){ if(!addCat()) return toast('You can have up to '+MAX_C+' columns.'); }
+  else if(act==='addSer'){ if(!addSer()) return toast('You can have up to '+MAX_S+' rows.'); }
+  renderTable(); renderChart();
+  if(act==='addCat'){ const last=$$('.cin').pop(); if(last){ last.focus(); last.select(); } }
+  if(act==='addSer'){ const last=$$('.sin').pop(); if(last){ last.focus(); last.select(); } }
+});
+tbl.addEventListener('paste',e=>{
+  const el=e.target; if(!el.matches('input')) return;
+  const txt=(e.clipboardData||window.clipboardData).getData('text');
+  if(!/[\t\n]/.test(txt.trim())) return;
+  let r0,c0;
+  if(el.dataset.r!==undefined){ r0=+el.dataset.r; c0=+el.dataset.c; }
+  else if(el.dataset.cat!==undefined){ r0=-1; c0=+el.dataset.cat; }
+  else if(el.dataset.ser!==undefined){ r0=+el.dataset.ser; c0=-1; }
+  else return;
+  e.preventDefault();
+  const grid=txt.replace(/\r/g,'').replace(/\n+$/,'').split('\n').map(r=>r.split('\t'));
+  grid.forEach((cells,ri)=>cells.forEach((cell,ci)=>{
+    const r=r0+ri, c=c0+ci; cell=cell.trim();
+    if(r>=S.series.length){ while(S.series.length<=r&&addSer()); }
+    if(c>=S.categories.length){ while(S.categories.length<=c&&addCat()); }
+    if(r===-1&&c>=0&&c<S.categories.length) S.categories[c]=cell;
+    else if(r>=0&&c===-1&&r<S.series.length) S.series[r].name=cell;
+    else if(r>=0&&c>=0&&r<S.series.length&&c<S.categories.length){ const v=parseVal(cell); S.series[r].values[c]=v===undefined?null:v; }
+  }));
+  renderTable(); renderChart(); toast('Pasted '+grid.length+' row'+(grid.length>1?'s':''));
+});
+$('#addCat').onclick=()=>{ if(!addCat()) return toast('You can have up to '+MAX_C+' columns.'); renderTable(); renderChart(); };
+$('#addSer').onclick=()=>{ if(!addSer()) return toast('You can have up to '+MAX_S+' rows.'); renderTable(); renderChart(); };
+$('#zeroBtn').onclick=()=>{ S.series.forEach(s=>s.values=S.categories.map(()=>0)); renderTable(); renderChart(); };
+$('#swapBtn').onclick=()=>{
+  const cats=S.series.map(s=>s.name), pal=PALETTES[S.palette].c;
+  const series=S.categories.slice(0,MAX_S).map((c,ci)=>({name:c,color:pal[ci%8],visible:true,values:S.series.map(s=>s.values[ci])}));
+  S.categories=cats.slice(0,MAX_C); S.series=series; S.yMin=S.yMax=S.yStep=null;
+  renderTable(); renderChart();
+};
+$('#sampleSel').onchange=e=>{ const k=e.target.value; if(!k) return; applySample(S,k); e.target.value=''; renderAll(); };
+
+/* ---------- save / open ---------- */
+let DL=null;
+const toastEl=$('#toast'); let toastT=null;
+function toast(msg){ toastEl.textContent=msg; toastEl.classList.add('show'); clearTimeout(toastT); toastT=setTimeout(()=>toastEl.classList.remove('show'),2600); }
+const slug=()=> (S.title||'stacked-chart').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,50)||'stacked-chart';
+function csvText(){
+  const q=v=>{ v=String(v); return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v; };
+  const rows=[['',...S.categories].map(q).join(',')];
+  S.series.forEach(s=>rows.push([s.name,...s.values.map(v=>v===null?'':v)].map(q).join(',')));
+  return rows.join('\n');
+}
+function parseCSV(text){
+  const rows=[]; let row=[],cur='',inq=false;
+  for(let i=0;i<text.length;i++){
+    const ch=text[i];
+    if(inq){ if(ch==='"'){ if(text[i+1]==='"'){cur+='"';i++;} else inq=false; } else cur+=ch; }
+    else if(ch==='"') inq=true;
+    else if(ch===','||ch==='\t'){ row.push(cur); cur=''; }
+    else if(ch==='\n'){ row.push(cur); rows.push(row); row=[]; cur=''; }
+    else if(ch!=='\r') cur+=ch;
+  }
+  if(cur!==''||row.length){ row.push(cur); rows.push(row); }
+  return rows.filter(r=>r.some(c=>c.trim()!==''));
+}
+function loadCSV(text){
+  const rows=parseCSV(text);
+  if(rows.length<2||rows[0].length<2) throw new Error('The CSV needs a header row and at least one data row.');
+  const cats=rows[0].slice(1,1+MAX_C).map(c=>c.trim()||'Column');
+  const pal=PALETTES[S.palette].c;
+  S.categories=cats;
+  S.series=rows.slice(1,1+MAX_S).map((r,i)=>({name:(r[0]||'').trim()||'Row '+(i+1),color:pal[i%8],visible:true,values:cats.map((_,ci)=>{const v=parseVal(r[ci+1]??'');return v===undefined?null:v;})}));
+  S.yMin=S.yMax=S.yStep=null;
+}
+async function saveFile(filename,data){
+  if(!DL) return toast('Saving files is not available here.');
+  try{ await DL.save({filename,data}); toast('Saved '+filename); }
+  catch(err){ if(err&&err.code==='declined') return; toast(err&&err.code==='host_unavailable'?'This app cannot save files. Open the page in a browser.':'Could not save the file ('+(err&&err.code||'error')+').'); }
+}
+async function copyText(t,label){
+  try{ await navigator.clipboard.writeText(t); toast(label+' copied'); }
+  catch(e){ const ta=document.createElement('textarea'); ta.value=t; ta.style.cssText='position:fixed;opacity:0'; document.body.appendChild(ta); ta.select(); let ok=false; try{ ok=document.execCommand('copy'); }catch(_){} ta.remove(); toast(ok?label+' copied':'Copy was blocked. Select the text and copy it manually.'); }
+}
+function svgText(){ return '<?xml version="1.0" encoding="UTF-8"?>\n'+build(); }
+function savePng(){
+  const sc=+$('#pngScale').value||2, W=clamp(Math.round(S.W),200,3000), H=clamp(Math.round(S.H),200,3000);
+  const k=Math.min(sc,8000/Math.max(W,H));
+  const img=new Image();
+  img.onload=()=>{
+    const c=document.createElement('canvas'); c.width=Math.round(W*k); c.height=Math.round(H*k);
+    const x=c.getContext('2d'); x.drawImage(img,0,0,c.width,c.height);
+    c.toBlob(b=>{ if(!b) return toast('Could not make the image.'); saveFile(slug()+'.png',b); },'image/png');
+  };
+  img.onerror=()=>toast('Could not make the image.');
+  img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(build());
+}
+$('#savePng').onclick=savePng;
+$('#saveSvg').onclick=()=>saveFile(slug()+'.svg',svgText());
+$('#saveCsv').onclick=()=>saveFile(slug()+'.csv',csvText());
+$('#saveJson').onclick=()=>saveFile(slug()+'.json',JSON.stringify({app:'stack-studio',version:1,state:S},null,2));
+$('#copySvg').onclick=()=>copyText(svgText(),'SVG code');
+$('#copyCsv').onclick=()=>copyText(csvText(),'CSV');
+$('#openFile').addEventListener('change',e=>{
+  const f=e.target.files[0]; if(!f) return;
+  const rd=new FileReader();
+  rd.onload=()=>{
+    try{
+      if(/\.json$/i.test(f.name)){ const j=JSON.parse(rd.result); S=normalize(j.state||j); }
+      else loadCSV(String(rd.result));
+      renderAll(); toast('Opened '+f.name);
+    }catch(err){ toast(err.message||'That file could not be read.'); }
+  };
+  rd.readAsText(f); e.target.value='';
+});
+let resetArmed=false, resetT=null;
+$('#resetBtn').onclick=function(){
+  if(!resetArmed){ resetArmed=true; this.textContent='Click again to reset'; this.classList.add('danger'); resetT=setTimeout(()=>{ resetArmed=false; this.textContent='Reset'; this.classList.remove('danger'); },3000); return; }
+  clearTimeout(resetT); resetArmed=false; this.textContent='Reset'; this.classList.remove('danger');
+  S=defaults(); renderAll(); toast('Back to the starting chart');
+};
+
+/* ---------- hover tooltip ---------- */
+sheet.addEventListener('pointermove',e=>{
+  const p=e.target.closest&&e.target.closest('.seg');
+  $$('.seg.on',sheet).forEach(x=>x.classList.remove('on'));
+  if(!p){ sheet.classList.remove('hov'); tip.classList.remove('show'); return; }
+  p.classList.add('on'); sheet.classList.add('hov');
+  const si=+p.dataset.s, ci=+p.dataset.c, s=S.series[si]; if(!s) return;
+  const v=Math.max(0,+s.values[ci]||0), tot=totalOf(ci);
+  const visTot=S.series.reduce((a,x)=>a+(x.visible?Math.max(0,+x.values[ci]||0):0),0);
+  tip.innerHTML='<i style="background:'+esc(s.color)+'"></i><b>'+esc(s.name)+'</b> · '+esc(S.categories[ci])+'<br>'+esc(fmt(v,'auto'))+(S.mode!=='grouped'&&visTot?'<small>'+fmt(v/visTot*100,1)+'% of column total ('+esc(fmt(visTot,'auto'))+')</small>':'');
+  const r=stage.getBoundingClientRect();
+  let x=e.clientX-r.left+stage.scrollLeft+14, y=e.clientY-r.top+stage.scrollTop+14;
+  tip.classList.add('show');
+  const tw2=tip.offsetWidth; if(x+tw2>stage.scrollLeft+stage.clientWidth-8) x=e.clientX-r.left+stage.scrollLeft-tw2-14;
+  tip.style.left=Math.max(4,x)+'px'; tip.style.top=y+'px';
+});
+sheet.addEventListener('pointerleave',()=>{ $$('.seg.on',sheet).forEach(x=>x.classList.remove('on')); sheet.classList.remove('hov'); tip.classList.remove('show'); });
+
+/* ---------- boot ---------- */
+function renderAll(){ syncControls(); renderTable(); renderChart(); }
+renderAll();
+try{ new MutationObserver(()=>{ if(S.surface==='auto') renderChart(); }).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']}); }catch(e){}
+try{ matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{ if(S.surface==='auto') renderChart(); }); }catch(e){}
+(async()=>{
+  try{
+    if(window.claude){
+      const c=await window.claude.use('downloads');
+      if(c){ DL=c; $('#app').dataset.dl='1'; }
+    } else {
+      /* Standalone (GitHub Pages or a local file): save through an ordinary download link. */
+      DL={save:async({filename,data})=>{
+        const blob=data instanceof Blob?data:new Blob([data],{type:/\.svg$/.test(filename)?'image/svg+xml':/\.csv$/.test(filename)?'text/csv':'application/json'});
+        const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=filename;
+        document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+        return {status:'saved'};
+      }};
+      $('#app').dataset.dl='1';
+    }
+  }catch(e){}
+})();
+window.__stack={get S(){return S;},build,renderAll};
+})();
+</script>
+
+</body>
+</html>
